@@ -47,8 +47,8 @@
     "dev": "node --watch-preserve-output --watch-path=src build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
-    "prepack": "pnpm run check"
+    "check": "npm run typecheck && npm run test && npm run build",
+    "prepack": "npm run check"
   },
   "keywords": [
     "deepseek-harness",

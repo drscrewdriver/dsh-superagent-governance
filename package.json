@@ -1,6 +1,6 @@
 {
   "name": "dsh-superagent-governance",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DSH 两官制治理 preset：鱼总管（入口/转发/派发）+ 鱼阁老（定时巡检活跃 subagent、上报卡死）。派生自 deepseek-ai/dsh-superagent-prototype 语义 + Ruszero01/dsh-tang-governance 的预设-工具双层结构。非官方项目。",
   "type": "module",
   "main": "lib/index.js",

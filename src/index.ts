@@ -1,107 +1,49 @@
-/** Installer: creates the 鱼氏两官制 preset from the target DSH version's
- *  standard preset, injects our tool row into its composition, and drops a
- *  marker file so we can distinguish our managed copy from a user-authored
- *  preset that happens to share the id. Mirrors the pattern validated by
- *  dsh-tang-governance v0.1.10.
+/** Installer entry: creates the 鱼氏两官制 preset from the target DSH version's
+ *  standard preset and injects our tool row into its composition.
+ *
+ *  Two host generations, one capability probe (see `compat/host-presets.ts`):
+ *   - 0.1.x exposes `agentPresets.copy()` and `resolve().path` — a preset is a
+ *     DIRECTORY, so installing means cloning and editing files (`installer.ts`
+ *     legacy arm, byte-for-byte the pre-0.1.0 behaviour).
+ *   - 0.2.x dropped both; `register({ id, plugins })` is the only runtime
+ *     authoring face and presets are declaration rows, never directories
+ *     (modern arm).
+ *
+ *  The include package is loaded by SPECIFIER at call time, never by a static
+ *  named import: `entryListSchema` only exists on the 1.0/1.1 line, so naming
+ *  it here would be an ESM link-time failure that kills this module before
+ *  `apply()` runs (the same defect CCI 0.22.2 fixed, issue #14).
  */
-import { randomUUID } from 'node:crypto';
-import { dirname, join } from 'node:path';
-import { readFile, rename, writeFile } from 'node:fs/promises';
-
 import type { Context } from '@deepseek-ai/cordis';
-import type {} from '@deepseek-ai/dsh-agent-presets';
+import type {} from './compat/host-types.ts';
 
-import {
-  YU_MARKER_FILE,
-  YU_PRESET_DISPLAY_NAME,
-  YU_PRESET_ID,
-} from './contracts.ts';
+import { YU_PRESET_ID } from './contracts.ts';
+import { classifyPresetService } from './compat/host-presets.ts';
+import { installLegacy, installModern } from './installer.ts';
 
 export const name = 'yu-governance';
 export const inject = ['agentPresets'];
 
-interface ManagedMarker {
-  readonly package: 'dsh-superagent-governance';
-  readonly presetVersion: 1;
-}
-
-const TOOL_ROW = [
-  '',
-  '# Managed by dsh-superagent-governance (yu-governance preset).',
-  '- id: yu-governance-tool',
-  "  name: 'dsh-superagent-governance/tool'",
-  '',
-].join('\n');
-
-const PROMPT_ROWS = [
-  '',
-  '# 鱼氏两官制 system-prompt addendum (managed).',
-  '# Steward: entry, chat, dispatch, receive elder reports. No direct worker work.',
-  '# Elder: mechanical patrol, surfaces stuck via yu_poll_inbox.',
-  '# See README for details.',
-  '',
-].join('\n');
-
-async function atomicWrite(path: string, content: string): Promise<void> {
-  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
-  await writeFile(temporary, content, 'utf8');
-  await rename(temporary, path);
-}
-
-async function markerAt(directory: string): Promise<ManagedMarker | null> {
+/** Load a peer package by specifier so a missing member cannot fail linking. */
+async function loadIncludeNamespace(): Promise<unknown> {
   try {
-    const value = JSON.parse(await readFile(join(directory, YU_MARKER_FILE), 'utf8')) as Partial<ManagedMarker>;
-    return value.package === 'dsh-superagent-governance' && value.presetVersion === 1
-      ? { package: value.package, presetVersion: value.presetVersion }
-      : null;
-  } catch {
-    return null;
+    return await import('@deepseek-ai/cordis-plugin-include');
+  } catch (error) {
+    throw new Error(
+      'yu-governance: cannot load @deepseek-ai/cordis-plugin-include, which the 0.2.x preset '
+      + `dialect needs: ${(error as Error).message}`,
+    );
   }
-}
-
-async function finishManagedPreset(compositionPath: string): Promise<void> {
-  const directory = dirname(compositionPath);
-  const composition = await readFile(compositionPath, 'utf8');
-
-  if (!composition.includes("name: 'dsh-superagent-governance/tool'")) {
-    await atomicWrite(compositionPath, composition.trimEnd() + TOOL_ROW + PROMPT_ROWS);
-  }
-
-  await atomicWrite(join(directory, 'preset.yml'), [
-    `name: ${YU_PRESET_DISPLAY_NAME}`,
-    'description: 两官制：鱼总管做入口/派发/汇报；鱼阁老做定时巡检活跃 subagent、上报卡死。',
-    'order: 6',
-    '',
-  ].join('\n'));
-
-  await atomicWrite(
-    join(directory, YU_MARKER_FILE),
-    `${JSON.stringify({
-      package: 'dsh-superagent-governance',
-      presetVersion: 1,
-    } satisfies ManagedMarker, null, 2)}\n`,
-  );
 }
 
 export async function apply(ctx: Context): Promise<void> {
-  const existing = (await ctx.agentPresets.list()).find(preset => preset.id === YU_PRESET_ID);
+  const face = classifyPresetService(ctx.agentPresets);
 
-  if (existing === undefined) {
-    await ctx.agentPresets.copy('standard', YU_PRESET_ID, YU_PRESET_DISPLAY_NAME);
-    const copied = await ctx.agentPresets.resolve(YU_PRESET_ID);
-    await finishManagedPreset(copied.path);
-    ctx.logger.info(`installed 鱼氏两官制 preset "${YU_PRESET_ID}" from this Harness version's standard preset`);
+  if (face.generation === 'legacy') {
+    await installLegacy(ctx, face.service);
     return;
   }
-
-  const directory = dirname(existing.path);
-  if ((await markerAt(directory)) === null) {
-    ctx.logger.warn(
-      `preset "${YU_PRESET_ID}" already exists and is not managed by dsh-superagent-governance; leaving it unchanged`,
-    );
-    return;
-  }
-
-  await finishManagedPreset(existing.path);
-  ctx.logger.info(`refreshed managed 鱼氏两官制 preset "${YU_PRESET_ID}" composition`);
+  await installModern(ctx, face.service, await loadIncludeNamespace());
 }
+
+export { YU_PRESET_ID };

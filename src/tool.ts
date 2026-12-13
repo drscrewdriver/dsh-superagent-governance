@@ -16,9 +16,10 @@
  *  stuck report does the steward see anything. Pushing the report into the
  *  steward session as an inbound trigger is a v0.0.3 concern.
  */
-import { z } from '@deepseek-ai/schemastery';
+import z from '@deepseek-ai/schemastery';
 import type { Context } from '@deepseek-ai/cordis';
-import { settingsNamespace } from '@deepseek-ai/dsh-settings';
+import type {} from './compat/host-types.ts';
+import { registerSettingsNamespace, settingsNamespaceOf } from './compat/settings-waist.ts';
 
 import {
   YU_DEFAULTS,
@@ -55,22 +56,20 @@ export interface Config {
 }
 
 const SettingsSchema: z<Config> = z.object({
-  [YU_SETTINGS_KEYS.patrolIntervalSeconds]: z
-    .nat()
+  [YU_SETTINGS_KEYS.patrolIntervalSeconds]: z.natural()
     .default(YU_DEFAULTS.patrolIntervalSeconds)
-    .describe('鱼阁老巡检周期（秒），最小 30 秒'),
-  [YU_SETTINGS_KEYS.stuckThresholdSeconds]: z
-    .nat()
+    .description('鱼阁老巡检周期（秒），最小 30 秒'),
+  [YU_SETTINGS_KEYS.stuckThresholdSeconds]: z.natural()
     .default(YU_DEFAULTS.stuckThresholdSeconds)
-    .describe('subagent 无活动超过该秒数即视为疑似卡死'),
+    .description('subagent 无活动超过该秒数即视为疑似卡死'),
   [YU_SETTINGS_KEYS.enabled]: z
     .boolean()
     .default(YU_DEFAULTS.enabled)
-    .describe('是否启用鱼阁老定时巡检'),
+    .description('是否启用鱼阁老定时巡检'),
   [YU_SETTINGS_KEYS.notifyStewardOnStuck]: z
     .boolean()
     .default(YU_DEFAULTS.notifyStewardOnStuck)
-    .describe('发现 stuck 任务时是否推送至鱼总管（v0.0.3 起生效，MVP 由 yu_poll_inbox 主动拉取）'),
+    .description('发现 stuck 任务时是否推送至鱼总管（v0.0.3 起生效，MVP 由 yu_poll_inbox 主动拉取）'),
 });
 
 /** Best-effort extraction of the current agent session id across DSH rc lines. */
@@ -87,8 +86,13 @@ function readSessionId(toolCtx: unknown): string | undefined {
 }
 
 export async function apply(ctx: Context, config: Config): Promise<void> {
-  const ns = settingsNamespace(YU_SETTINGS_NAMESPACE);
-  ctx.settings.register(ns, SettingsSchema as any);
+  const ns = settingsNamespaceOf(YU_SETTINGS_NAMESPACE);
+  registerSettingsNamespace(ctx as any, ns, SettingsSchema, {
+    [YU_SETTINGS_KEYS.patrolIntervalSeconds]: YU_DEFAULTS.patrolIntervalSeconds,
+    [YU_SETTINGS_KEYS.stuckThresholdSeconds]: YU_DEFAULTS.stuckThresholdSeconds,
+    [YU_SETTINGS_KEYS.enabled]: YU_DEFAULTS.enabled,
+    [YU_SETTINGS_KEYS.notifyStewardOnStuck]: YU_DEFAULTS.notifyStewardOnStuck,
+  });
 
   const interval = clamp(config.patrolIntervalSeconds, 30, 86_400, YU_DEFAULTS.patrolIntervalSeconds);
   const threshold = clamp(config.stuckThresholdSeconds, 60, 86_400, YU_DEFAULTS.stuckThresholdSeconds);
@@ -109,7 +113,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     stopPatrol();
   }
 
-  ctx.dispose += () => stopPatrol();
+  ctx.effect(() => () => stopPatrol(), 'yu-governance.patrol');
 
   // ---- Tools ----
   ctx.tools.register({
@@ -117,8 +121,8 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     description:
       '鱼总管：登记一条要交给 worker 的任务，返回 taskId。随后请调用 DSH 原生 dispatch_subagent 实际拉起 worker，并在 worker 反馈时调用 yu_touch 刷新时间戳。',
     parameters: {
-      title: z.string().min(1).max(200).describe('简短标题（<=200 字符，用于日志/面板展示）'),
-      brief: z.string().min(1).describe('给 worker 的完整任务简述：目标 / 约束 / 验收标准'),
+      title: z.string().min(1).max(200).description('简短标题（<=200 字符，用于日志/面板展示）'),
+      brief: z.string().min(1).description('给 worker 的完整任务简述：目标 / 约束 / 验收标准'),
     },
     handler: async (params: { title: string; brief: string }, toolCtx: unknown) => {
       const parentSessionId = readSessionId(toolCtx);
@@ -145,11 +149,10 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     name: 'yu_touch',
     description: '鱼总管：刷新某条任务的活动时间戳（可选带 status）。巡检据此判断是否卡死。',
     parameters: {
-      task_id: z.string().describe('yu_dispatch 返回的 taskId'),
-      status: z
-        .enum(YU_TASK_STATUSES as unknown as [YuTaskStatus, ...YuTaskStatus[]])
-        .optional()
-        .describe('可选：running / idle / completed / failed / cancelled 等'),
+      task_id: z.string().description('yu_dispatch 返回的 taskId'),
+      status: z.union(YU_TASK_STATUSES.map(status => z.const(status)) as unknown as [never, ...never[]])
+        .required(false)
+        .description('可选：running / idle / completed / failed / cancelled 等'),
     },
     handler: async (params: { task_id: string; status?: YuTaskStatus }) => {
       const updated = touchTask(params.task_id, params.status);
@@ -162,7 +165,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     name: 'yu_list_active',
     description: '鱼总管：列出当前登记的任务；默认仅返回未完成项。',
     parameters: {
-      only_open: z.boolean().optional().describe('true=仅开放任务；false=全部；默认 true'),
+      only_open: z.boolean().required(false).description('true=仅开放任务；false=全部；默认 true'),
     },
     handler: async (params: { only_open?: boolean }) => {
       const rows = (params.only_open ?? true) ? listOpen() : listAll();
@@ -187,11 +190,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
     parameters: {
       task_id: z.string(),
       status: z.union([
-        z.literal('completed'),
-        z.literal('failed'),
-        z.literal('cancelled'),
+        z.const('completed'),
+        z.const('failed'),
+        z.const('cancelled'),
       ]) as any,
-      reason: z.string().max(500).optional().describe('可选：结案原因/备注'),
+      reason: z.string().max(500).required(false).description('可选：结案原因/备注'),
     },
     handler: async (params: { task_id: string; status: 'completed' | 'failed' | 'cancelled'; reason?: string }) => {
       const closed = closeTask(params.task_id, params.status, params.reason);

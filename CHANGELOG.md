@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-16)
+
+- 元数据修正：删除残留 peer `@deepseek-ai/dsh-agent-presets`（宿主 0.3 已无此包，现名 `dsh-agent-preset-registry`，仍在 peers 中）。
+- `@deepseek-ai/cordis-plugin-include` 由 peerDependencies 移入 devDependencies（1.0.6）：它是独立版本线的 cordis 插件（1.x），不随宿主 0.x 走，留在 peers 会让 host peer 门禁永远红；运行时仍动态导入，缺失时给出明确报错。
+
 ## 0.1.1 (2026-12-14)
 
 **0.1.1：0.1.0 的 tag 已在远端但 npm 无包（CI 的 NPM_TOKEN 对该包无写权限，publish 返回 404），本版走本地发布。**

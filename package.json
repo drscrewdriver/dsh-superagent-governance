@@ -1,6 +1,6 @@
 {
   "name": "dsh-superagent-governance",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "DSH 两官制治理 preset：鱼总管（入口/转发/派发）+ 鱼阁老（定时巡检活跃 subagent、上报卡死）。派生自 deepseek-ai/dsh-superagent-prototype 语义 + Ruszero01/dsh-tang-governance 的预设-工具双层结构。非官方项目。",
   "type": "module",
   "main": "lib/index.js",
@@ -79,9 +79,7 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
-    "@deepseek-ai/cordis-plugin-include": ">=1.0.6 <2",
     "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.1-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-agent-presets": ">=0.1.5-rc.3 <0.2.0-0",
     "@deepseek-ai/dsh-client-locale": ">=0.1.5-rc.3 <0.4.0-0",
     "@deepseek-ai/dsh-client-ui-conversation": ">=0.1.5-rc.3 <0.4.0-0",
     "@deepseek-ai/dsh-client-ui-settings": ">=0.1.5-rc.3 <0.4.0-0",
@@ -98,6 +96,7 @@
     "js-yaml": "^4.3.2"
   },
   "devDependencies": {
+    "@deepseek-ai/cordis-plugin-include": ">=1.0.6 <2",
     "@deepseek-ai/cordis": "^4.0.1",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.0.0",
@@ -113,9 +112,6 @@
     "@deepseek-ai/cordis": {
       "optional": true
     },
-    "@deepseek-ai/cordis-plugin-include": {
-      "optional": true
-    },
     "@deepseek-ai/dsh-client-locale": {
       "optional": true
     },
@@ -129,9 +125,6 @@
       "optional": true
     },
     "@deepseek-ai/dsh-user-questions": {
-      "optional": true
-    },
-    "@deepseek-ai/dsh-agent-presets": {
       "optional": true
     },
     "@deepseek-ai/dsh-agent-preset-registry": {

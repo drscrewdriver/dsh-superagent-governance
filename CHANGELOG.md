@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3-rc.1 (2026-12-27)
+
+- **DSH 0.4.0 适配（rc 预发布）**：`engines.dsh` 与 `@deepseek-ai/dsh-*` peer 上界抬到 `<0.5.0-0`（本仓只有 package.json 声明面改动）。
+
 ## 0.1.2 (2026-12-16)
 
 - 元数据修正：删除残留 peer `@deepseek-ai/dsh-agent-presets`（宿主 0.3 已无此包，现名 `dsh-agent-preset-registry`，仍在 peers 中）。
